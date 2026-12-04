@@ -15,12 +15,57 @@ import { initGlobalPWAInstallListeners, markOfflineReady } from './hooks/usePWAI
 import './index.css';
 
 initGlobalPWAInstallListeners();
-registerSW({
-  immediate: true,
-  onOfflineReady() {
-    markOfflineReady();
-  },
-});
+
+if (import.meta.env.PROD) {
+  const hadController =
+    'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
+
+  const reloadOnceForUpdate = () => {
+    try {
+      const key = 'arenax_sw_upgraded_v5';
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+      window.location.reload();
+    } catch {
+      window.location.reload();
+    }
+  };
+
+  if ('serviceWorker' in navigator && hadController) {
+    navigator.serviceWorker.addEventListener('controllerchange', reloadOnceForUpdate);
+  }
+
+  registerSW({
+    immediate: true,
+    onOfflineReady() {
+      markOfflineReady();
+    },
+    onNeedRefresh() {
+      reloadOnceForUpdate();
+    },
+    onRegisteredSW(_swUrl, registration) {
+      if (registration) {
+        registration.update().catch(() => {
+          // Ignore update errors when offline
+        });
+      }
+    },
+  });
+} else if ('serviceWorker' in navigator) {
+  // In Vite dev preview, clear any previously cached dev-sw/workbox caches so live edits appear immediately
+  navigator.serviceWorker.getRegistrations().then((regs) => {
+    regs.forEach((reg) => {
+      reg.unregister().catch(() => {});
+    });
+  });
+  if ('caches' in window) {
+    caches.keys().then((keys) => {
+      keys.forEach((k) => {
+        caches.delete(k).catch(() => {});
+      });
+    });
+  }
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

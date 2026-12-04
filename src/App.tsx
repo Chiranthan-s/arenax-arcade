@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   CircleDot,
   Crown,
+  Dices,
+  Disc,
   Flame,
   LogOut,
   Play,
@@ -17,6 +19,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
+import { ConfettiBurst } from './components/ConfettiBurst';
+import { DailyChallengesPanel } from './components/DailyChallengesPanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -24,13 +28,21 @@ import { RankingsModal } from './components/RankingsModal';
 import { SettingsModal } from './components/SettingsModal';
 import {
   ActivePlayerProfile,
+  awardBonusPoints,
   getActiveSession,
   logoutSession,
   recordCarromQueenCapture,
   recordMatchResult,
 } from './engine/auth';
+import {
+  claimDailyChallengeReward,
+  DailyChallengeState,
+  getDailyChallenges,
+  recordDailyChallengeProgress,
+} from './engine/dailyChallenges';
 import { calculateMatchPoints, getRankInfo, MatchPointsBreakdown } from './engine/rankings';
 import { soundFX } from './engine/soundFX';
+import { AirHockeyGame } from './games/AirHockeyGame';
 import { CarromGame } from './games/CarromGame';
 import { ChessGame } from './games/ChessGame';
 import { FootballPenaltyGame } from './games/FootballPenaltyGame';
@@ -38,7 +50,7 @@ import { HandCricketGame } from './games/HandCricketGame';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
 
-type ActiveSport = 'hub' | 'cricket' | 'carrom' | 'football' | 'chess';
+type ActiveSport = 'hub' | 'cricket' | 'carrom' | 'football' | 'chess' | 'hockey';
 
 export default function App() {
   const pwaInstall = usePWAInstall();
@@ -49,6 +61,14 @@ export default function App() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showRankingsModal, setShowRankingsModal] = useState(false);
+  const [hubConfettiKey, setHubConfettiKey] = useState(0);
+  const [dailyChallenges, setDailyChallenges] = useState<DailyChallengeState[]>(() =>
+    profile ? getDailyChallenges(profile.id) : []
+  );
+
+  useEffect(() => {
+    setDailyChallenges(profile ? getDailyChallenges(profile.id) : []);
+  }, [profile]);
 
   useEffect(() => {
     return soundFX.subscribe(() => {
@@ -64,16 +84,22 @@ export default function App() {
     (res: { outcome: 'win' | 'draw' | 'loss'; sixes: number }): MatchPointsBreakdown => {
       const bonusLabel =
         res.sixes > 0 ? `${res.sixes} Six${res.sixes === 1 ? '' : 'es'}` : undefined;
-      setProfile((prev) =>
-        prev
-          ? recordMatchResult(prev, {
-              sport: 'cricket',
-              outcome: res.outcome,
-              bonusCount: res.sixes,
-              bonusLabel,
-            }).profile
-          : prev
-      );
+      setProfile((prev) => {
+        if (!prev) return prev;
+        setDailyChallenges(
+          recordDailyChallengeProgress(prev.id, {
+            sport: 'cricket',
+            outcome: res.outcome,
+            bonusCount: res.sixes,
+          })
+        );
+        return recordMatchResult(prev, {
+          sport: 'cricket',
+          outcome: res.outcome,
+          bonusCount: res.sixes,
+          bonusLabel,
+        }).profile;
+      });
       return calculateMatchPoints({
         outcome: res.outcome,
         bonusCount: res.sixes,
@@ -91,16 +117,22 @@ export default function App() {
             ? 'Queen Covered'
             : `${res.queenCovers} Queens`
           : undefined;
-      setProfile((prev) =>
-        prev
-          ? recordMatchResult(prev, {
-              sport: 'carrom',
-              outcome: res.outcome,
-              bonusCount: res.queenCovers,
-              bonusLabel,
-            }).profile
-          : prev
-      );
+      setProfile((prev) => {
+        if (!prev) return prev;
+        setDailyChallenges(
+          recordDailyChallengeProgress(prev.id, {
+            sport: 'carrom',
+            outcome: res.outcome,
+            bonusCount: res.queenCovers,
+          })
+        );
+        return recordMatchResult(prev, {
+          sport: 'carrom',
+          outcome: res.outcome,
+          bonusCount: res.queenCovers,
+          bonusLabel,
+        }).profile;
+      });
       return calculateMatchPoints({
         outcome: res.outcome,
         bonusCount: res.queenCovers,
@@ -120,16 +152,22 @@ export default function App() {
         res.topCornerGoals > 0
           ? `${res.topCornerGoals} Top-Corner${res.topCornerGoals === 1 ? '' : 's'}`
           : undefined;
-      setProfile((prev) =>
-        prev
-          ? recordMatchResult(prev, {
-              sport: 'penalty',
-              outcome: res.outcome,
-              bonusCount: res.topCornerGoals,
-              bonusLabel,
-            }).profile
-          : prev
-      );
+      setProfile((prev) => {
+        if (!prev) return prev;
+        setDailyChallenges(
+          recordDailyChallengeProgress(prev.id, {
+            sport: 'penalty',
+            outcome: res.outcome,
+            bonusCount: res.topCornerGoals,
+          })
+        );
+        return recordMatchResult(prev, {
+          sport: 'penalty',
+          outcome: res.outcome,
+          bonusCount: res.topCornerGoals,
+          bonusLabel,
+        }).profile;
+      });
       return calculateMatchPoints({
         outcome: res.outcome,
         bonusCount: res.topCornerGoals,
@@ -142,16 +180,22 @@ export default function App() {
   const handleChessMatchComplete = useCallback(
     (res: { outcome: 'win' | 'draw' | 'loss'; checkmates: number }): MatchPointsBreakdown => {
       const bonusLabel = res.checkmates > 0 ? 'Checkmate' : undefined;
-      setProfile((prev) =>
-        prev
-          ? recordMatchResult(prev, {
-              sport: 'chess',
-              outcome: res.outcome,
-              bonusCount: res.checkmates,
-              bonusLabel,
-            }).profile
-          : prev
-      );
+      setProfile((prev) => {
+        if (!prev) return prev;
+        setDailyChallenges(
+          recordDailyChallengeProgress(prev.id, {
+            sport: 'chess',
+            outcome: res.outcome,
+            bonusCount: res.checkmates,
+          })
+        );
+        return recordMatchResult(prev, {
+          sport: 'chess',
+          outcome: res.outcome,
+          bonusCount: res.checkmates,
+          bonusLabel,
+        }).profile;
+      });
       return calculateMatchPoints({
         outcome: res.outcome,
         bonusCount: res.checkmates,
@@ -160,6 +204,58 @@ export default function App() {
     },
     []
   );
+
+  const handleHockeyMatchComplete = useCallback(
+    (res: { outcome: 'win' | 'loss'; lightningGoals: number }): MatchPointsBreakdown => {
+      const bonusLabel =
+        res.lightningGoals > 0
+          ? `${res.lightningGoals} Lightning Goal${res.lightningGoals === 1 ? '' : 's'}`
+          : undefined;
+      setProfile((prev) => {
+        if (!prev) return prev;
+        setDailyChallenges(
+          recordDailyChallengeProgress(prev.id, {
+            sport: 'hockey',
+            outcome: res.outcome,
+            bonusCount: res.lightningGoals,
+          })
+        );
+        return recordMatchResult(prev, {
+          sport: 'hockey',
+          outcome: res.outcome,
+          bonusCount: res.lightningGoals,
+          bonusLabel,
+        }).profile;
+      });
+      return calculateMatchPoints({
+        outcome: res.outcome,
+        bonusCount: res.lightningGoals,
+        bonusLabel,
+      });
+    },
+    []
+  );
+
+  const handleClaimDailyChallenge = useCallback((challengeId: string) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const { challenges, awardedPoints } = claimDailyChallengeReward(prev.id, challengeId);
+      setDailyChallenges(challenges);
+      if (awardedPoints > 0) {
+        soundFX.playPowerUp();
+        setHubConfettiKey((k) => k + 1);
+        return awardBonusPoints(prev, awardedPoints);
+      }
+      return prev;
+    });
+  }, []);
+
+  const handleMysteryRoulette = () => {
+    soundFX.playCoinFlip();
+    const sports: ActiveSport[] = ['cricket', 'carrom', 'football', 'chess', 'hockey'];
+    const pick = sports[Math.floor(Math.random() * sports.length)];
+    setActiveSport(pick);
+  };
 
   const handleLogout = () => {
     soundFX.playTap();
@@ -179,10 +275,13 @@ export default function App() {
           ? 'arena-carrom'
           : activeSport === 'chess'
             ? 'arena-chess'
-            : 'arena-football';
+            : activeSport === 'hockey'
+              ? 'arena-hockey'
+              : 'arena-football';
 
   return (
     <div className={`arena-bg-layer relative min-h-screen text-slate-100 ${arenaBgClass}`}>
+      <ConfettiBurst triggerKey={hubConfettiKey} intensity="six" />
       {/* Subtle animated floodlight atmosphere */}
       <div
         className="animate-floodlight-sweep pointer-events-none fixed inset-x-0 top-0 h-72 bg-gradient-to-b from-white/[0.04] to-transparent"
@@ -210,7 +309,7 @@ export default function App() {
                 title={
                   !isOnline
                     ? 'Playing offline from local Service Worker cache'
-                    : 'All 4 games precached for 100% offline play'
+                    : 'All 5 games precached for 100% offline play'
                 }
                 className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap shrink-0 sm:px-2 sm:text-[11px] ${
                   !isOnline
@@ -416,7 +515,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4 sm:grid-cols-3 lg:grid-cols-7">
+              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4 sm:grid-cols-4 lg:grid-cols-8">
                 <div className="rounded-xl border border-[#F5C451]/30 bg-[#F5C451]/10 px-3 py-2.5">
                   <div className="text-[11px] font-semibold text-[#F5C451]">Arena Points</div>
                   <div className="font-mono-tabular mt-0.5 text-2xl font-extrabold text-white">
@@ -469,11 +568,23 @@ export default function App() {
                     {profile.chessWins}
                   </div>
                 </div>
+                <div className="rounded-xl border border-white/10 bg-black/25 px-3 py-2.5">
+                  <div className="text-[11px] font-semibold text-sky-300">Air Hockey</div>
+                  <div className="font-mono-tabular mt-0.5 text-2xl font-extrabold text-white">
+                    {profile.hockeyWins}
+                  </div>
+                </div>
               </div>
             </section>
 
-            {/* 4 Mini-Sport Cards */}
-            <div className="grid gap-5 md:grid-cols-2">
+            {/* Daily Arena Quests */}
+            <DailyChallengesPanel
+              challenges={dailyChallenges}
+              onClaim={handleClaimDailyChallenge}
+            />
+
+            {/* 5 Mini-Sport Cards + Mystery Arena Roulette */}
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {/* Sport 1: Gully Clash Hand Cricket */}
               <button
                 type="button"
@@ -610,10 +721,79 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-bold text-[#F5C451]">
-                  <span>Classic &amp; Chaos</span>
+                  <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-bold text-[#F5C451]">
+                    <span>Classic &amp; Chaos</span>
+                    <span className="inline-flex items-center gap-1">
+                      Enter Board <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </button>
+
+              {/* Sport 5: Neon Air Hockey */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playTap();
+                  setActiveSport('hockey');
+                }}
+                className="glass-panel group flex flex-col justify-between rounded-2xl p-6 text-left transition duration-200 hover:-translate-y-1 hover:border-sky-400/80 hover:shadow-[0_0_32px_rgba(56,189,248,0.28)] active:scale-[0.99]"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-sky-400/40 bg-sky-500/20 text-sky-300">
+                      <Disc className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <span className="text-xs font-semibold text-sky-300">
+                      Cyber-Rink Arena
+                    </span>
+                  </div>
+
+                  <h2 className="font-display mt-4 text-3xl font-bold tracking-wide text-white group-hover:text-sky-300">
+                    Neon Air Hockey
+                  </h2>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    60fps multi-touch cyber rink with Turbo Energy Bumpers, Lightning Goals (+25
+                    pts), Smart AI levels, and 2P Split-Screen duel.
+                  </p>
+                </div>
+
+                <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-bold text-sky-300">
+                  <span>AI &amp; 2P Multi-Touch</span>
                   <span className="inline-flex items-center gap-1">
-                    Enter Board <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    Drop Puck <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </button>
+
+              {/* Hub Slot 6: Mystery Arena Roulette */}
+              <button
+                type="button"
+                onClick={handleMysteryRoulette}
+                className="glass-panel group flex flex-col justify-between rounded-2xl border-dashed border-[#F5C451]/45 bg-gradient-to-br from-[#F5C451]/10 via-transparent to-fuchsia-500/10 p-6 text-left transition duration-200 hover:-translate-y-1 hover:border-[#F5C451] hover:shadow-[0_0_32px_rgba(245,196,81,0.24)] active:scale-[0.99]"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#F5C451]/50 bg-[#F5C451]/20 text-[#F5C451]">
+                      <Dices className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <span className="text-xs font-semibold text-[#F5C451]">
+                      Quick-Play Randomizer
+                    </span>
+                  </div>
+
+                  <h2 className="font-display mt-4 text-3xl font-bold tracking-wide text-white group-hover:text-[#F5C451]">
+                    Mystery Arena Roulette
+                  </h2>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    Can&apos;t decide which arena to dominate next? Roll the arcade roulette to drop
+                    instantly into a random sport!
+                  </p>
+                </div>
+
+                <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs font-bold text-[#F5C451]">
+                  <span>5 Arenas Eligible</span>
+                  <span className="inline-flex items-center gap-1">
+                    Spin &amp; Launch <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </div>
               </button>
@@ -642,6 +822,14 @@ export default function App() {
             countryFlag={profile.countryFlag}
             chessWins={profile.chessWins}
             onMatchComplete={handleChessMatchComplete}
+            onBackToHub={() => setActiveSport('hub')}
+          />
+        ) : activeSport === 'hockey' ? (
+          <AirHockeyGame
+            playerName={profile.username}
+            countryFlag={profile.countryFlag}
+            hockeyWins={profile.hockeyWins}
+            onMatchComplete={handleHockeyMatchComplete}
             onBackToHub={() => setActiveSport('hub')}
           />
         ) : (

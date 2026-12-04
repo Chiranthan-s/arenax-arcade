@@ -25,7 +25,7 @@ export default defineConfig(() => {
           name: 'ArenaX: Mini-Sports Arcade',
           short_name: 'ArenaX',
           description:
-            '100% offline-ready multi-sport stadium arcade featuring Hand Cricket, Neon Carrom, Curve-Shot Penalty Duel, and Royal & Chaos Chess.',
+            '100% offline-ready multi-sport stadium arcade featuring Hand Cricket, Neon Carrom, Curve-Shot Penalty Duel, Royal & Chaos Chess, and Neon Air Hockey.',
           theme_color: '#051610',
           background_color: '#051610',
           display: 'standalone',
@@ -60,6 +60,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cacheId: 'arenax-v5',
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
@@ -98,8 +99,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

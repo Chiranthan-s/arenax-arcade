@@ -86,6 +86,16 @@
     linear-gradient(180deg, #071712 0%, #040c09 62%, #020504 100%);
 }
 
+/* Air Hockey: Neon Cyan & Fuchsia Cyber-Rink */
+.arena-hockey {
+  background-color: #040a16;
+  background-image:
+    radial-gradient(ellipse 70% 42% at 20% 5%, rgba(34, 211, 238, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 42% at 80% 5%, rgba(244, 114, 182, 0.18), transparent 65%),
+    radial-gradient(ellipse 75% 55% at 50% 55%, rgba(14, 116, 144, 0.28), transparent 75%),
+    linear-gradient(180deg, #071326 0%, #040a16 62%, #02060d 100%);
+}
+
 @keyframes floodlightSweep {
   0%, 100% {
     opacity: 0.45;

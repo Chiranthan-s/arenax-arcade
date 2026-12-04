@@ -762,6 +762,97 @@ class SoundFXEngine {
       osc.stop(t + 0.26);
     });
   }
+
+  public playAirHockeyHit(intensity = 1): void {
+    const audio = this.ensureContext();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const scale = Math.max(0.25, Math.min(1.4, intensity));
+
+    // Crisp polycarbonate mallet-to-puck impact
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(640 + scale * 180, now);
+    osc.frequency.exponentialRampToValueAtTime(195, now + 0.055);
+    gain.gain.setValueAtTime(0.28 * scale, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.07);
+
+    // Tight high transient click
+    const len = Math.floor(ctx.sampleRate * 0.022);
+    const nBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = nBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = nBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2400, now);
+    bp.Q.setValueAtTime(2.0, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.22 * scale, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(out);
+    noise.start(now);
+  }
+
+  public playAirHockeyWall(intensity = 0.8): void {
+    const audio = this.ensureContext();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const scale = Math.max(0.2, Math.min(1.2, intensity));
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(920 + scale * 160, now);
+    osc.frequency.exponentialRampToValueAtTime(460, now + 0.045);
+    gain.gain.setValueAtTime(0.16 * scale, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  public playGoalHorn(): void {
+    const audio = this.ensureContext();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Dual detuned cyber-rink stadium horn
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1450, now);
+    filter.frequency.exponentialRampToValueAtTime(680, now + 0.55);
+    filter.connect(out);
+
+    [196.0, 293.66, 392.0].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 2 ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(idx === 2 ? 0.13 : 0.11, now + 0.035);
+      gain.gain.setValueAtTime(idx === 2 ? 0.12 : 0.1, now + 0.34);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start(now);
+      osc.stop(now + 0.6);
+    });
+  }
 }
 
 export const soundFX = new SoundFXEngine();

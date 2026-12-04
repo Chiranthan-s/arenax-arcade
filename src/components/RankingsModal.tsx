@@ -147,7 +147,7 @@ export const RankingsModal: React.FC<RankingsModalProps> = ({ profile, onClose }
         {/* Scoring Breakdown Hint */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span>Win +100 pts · Draw +40 pts · Match +15 pts</span>
-          <span>Six / Queen / Top-Corner / Checkmate +25 pts</span>
+          <span>Six / Queen / Top-Corner / Checkmate / Lightning Goal +25 pts</span>
         </div>
 
         {/* Device Leaderboard List */}

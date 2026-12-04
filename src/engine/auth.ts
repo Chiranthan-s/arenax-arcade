@@ -20,6 +20,7 @@ export interface StoredUserRecord {
   carromQueenCaptures?: number;
   penaltyWins?: number;
   chessWins?: number;
+  hockeyWins?: number;
   dailyWinStreak?: number;
   lastWinDate?: string | null;
   disabled?: boolean;
@@ -41,6 +42,7 @@ export interface ActivePlayerProfile {
   carromQueenCaptures: number;
   penaltyWins: number;
   chessWins: number;
+  hockeyWins: number;
   dailyWinStreak: number;
   lastWinDate: string | null;
   isGuest: boolean;
@@ -149,6 +151,7 @@ function toPublicProfile(record: StoredUserRecord): ActivePlayerProfile {
     carromQueenCaptures: record.carromQueenCaptures || 0,
     penaltyWins: record.penaltyWins || 0,
     chessWins: record.chessWins || 0,
+    hockeyWins: record.hockeyWins || 0,
     dailyWinStreak: record.dailyWinStreak || 0,
     lastWinDate: record.lastWinDate || null,
     isGuest: false,
@@ -169,6 +172,7 @@ export function getActiveSession(): ActivePlayerProfile | null {
       guestQueenCaptures?: number;
       guestPenaltyWins?: number;
       guestChessWins?: number;
+      guestHockeyWins?: number;
       guestDailyWinStreak?: number;
       guestLastWinDate?: string | null;
     };
@@ -194,6 +198,7 @@ export function getActiveSession(): ActivePlayerProfile | null {
         carromQueenCaptures: gQueens,
         penaltyWins: Number(session.guestPenaltyWins) || 0,
         chessWins: Number(session.guestChessWins) || 0,
+        hockeyWins: Number(session.guestHockeyWins) || 0,
         dailyWinStreak: Number(session.guestDailyWinStreak) || 0,
         lastWinDate: session.guestLastWinDate || null,
         isGuest: true,
@@ -253,6 +258,7 @@ export async function registerUser(params: {
     carromQueenCaptures: 0,
     penaltyWins: 0,
     chessWins: 0,
+    hockeyWins: 0,
     dailyWinStreak: 0,
     lastWinDate: null,
     disabled: false,
@@ -406,6 +412,7 @@ export function startGuestSession(): ActivePlayerProfile {
     carromQueenCaptures: 0,
     penaltyWins: 0,
     chessWins: 0,
+    hockeyWins: 0,
     dailyWinStreak: 0,
     lastWinDate: null,
     isGuest: true,
@@ -422,6 +429,7 @@ export function startGuestSession(): ActivePlayerProfile {
         guestQueenCaptures: 0,
         guestPenaltyWins: 0,
         guestChessWins: 0,
+        guestHockeyWins: 0,
         guestDailyWinStreak: 0,
         guestLastWinDate: null,
       })
@@ -453,6 +461,7 @@ function saveGuestSnapshot(p: ActivePlayerProfile): void {
         guestQueenCaptures: p.carromQueenCaptures,
         guestPenaltyWins: p.penaltyWins,
         guestChessWins: p.chessWins,
+        guestHockeyWins: p.hockeyWins,
         guestDailyWinStreak: p.dailyWinStreak,
         guestLastWinDate: p.lastWinDate,
       })
@@ -465,7 +474,7 @@ function saveGuestSnapshot(p: ActivePlayerProfile): void {
 export function recordMatchResult(
   profile: ActivePlayerProfile,
   params: {
-    sport: 'cricket' | 'carrom' | 'penalty' | 'chess';
+    sport: 'cricket' | 'carrom' | 'penalty' | 'chess' | 'hockey';
     outcome: 'win' | 'draw' | 'loss';
     bonusCount?: number;
     bonusLabel?: string;
@@ -491,6 +500,7 @@ export function recordMatchResult(
     carromWins: profile.carromWins + (isWin && params.sport === 'carrom' ? 1 : 0),
     penaltyWins: profile.penaltyWins + (isWin && params.sport === 'penalty' ? 1 : 0),
     chessWins: profile.chessWins + (isWin && params.sport === 'chess' ? 1 : 0),
+    hockeyWins: profile.hockeyWins + (isWin && params.sport === 'hockey' ? 1 : 0),
     dailyWinStreak: streakInfo.dailyWinStreak,
     lastWinDate: streakInfo.lastWinDate,
   };
@@ -514,6 +524,7 @@ export function recordMatchResult(
       carromWins: (u.carromWins || 0) + (isWin && params.sport === 'carrom' ? 1 : 0),
       penaltyWins: (u.penaltyWins || 0) + (isWin && params.sport === 'penalty' ? 1 : 0),
       chessWins: (u.chessWins || 0) + (isWin && params.sport === 'chess' ? 1 : 0),
+      hockeyWins: (u.hockeyWins || 0) + (isWin && params.sport === 'hockey' ? 1 : 0),
       dailyWinStreak: s.dailyWinStreak,
       lastWinDate: s.lastWinDate,
     };
@@ -524,6 +535,37 @@ export function recordMatchResult(
     profile: updated ? toPublicProfile(updated) : next,
     breakdown,
   };
+}
+
+export function awardBonusPoints(
+  profile: ActivePlayerProfile,
+  points: number
+): ActivePlayerProfile {
+  const safePts = Math.max(0, Math.floor(points));
+  if (safePts === 0) return profile;
+
+  const next: ActivePlayerProfile = {
+    ...profile,
+    arenaPoints: profile.arenaPoints + safePts,
+  };
+
+  if (profile.isGuest) {
+    saveGuestSnapshot(next);
+    return next;
+  }
+
+  const users = loadUsers();
+  const updatedUsers = users.map((u) =>
+    u.id === profile.id
+      ? {
+          ...u,
+          arenaPoints: resolveArenaPoints(u) + safePts,
+        }
+      : u
+  );
+  saveUsers(updatedUsers);
+  const updated = updatedUsers.find((u) => u.id === profile.id);
+  return updated ? toPublicProfile(updated) : next;
 }
 
 export function recordCarromQueenCapture(profile: ActivePlayerProfile): ActivePlayerProfile {
@@ -561,6 +603,7 @@ export function resetUserGameStats(profile: ActivePlayerProfile): ActivePlayerPr
     carromQueenCaptures: 0,
     penaltyWins: 0,
     chessWins: 0,
+    hockeyWins: 0,
     dailyWinStreak: 0,
     lastWinDate: null,
   };
@@ -582,6 +625,7 @@ export function resetUserGameStats(profile: ActivePlayerProfile): ActivePlayerPr
           carromQueenCaptures: 0,
           penaltyWins: 0,
           chessWins: 0,
+          hockeyWins: 0,
           dailyWinStreak: 0,
           lastWinDate: null,
         }
